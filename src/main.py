@@ -143,27 +143,25 @@ def main():
     elif args.transport == "streamable-http":
         import uvicorn
 
-        from .middleware import BearerAuthMiddleware
-
         app = mcp.http_app()
 
-        # Require bearer auth for HTTP transport — fail closed
         api_key = os.getenv("MCP_API_KEY")
-        if not api_key:
-            logger.error(
-                "MCP_API_KEY must be set for streamable-http transport. "
-                "Set MCP_API_KEY or use --transport stdio."
-            )
-            sys.exit(1)
-        # Parse allowed origins from env (comma-separated) or use defaults
-        allowed_origins_str = os.getenv("MCP_ALLOWED_ORIGINS", "")
-        allowed_origins = None
-        if allowed_origins_str.strip():
-            allowed_origins = {o.strip().rstrip("/").lower() for o in allowed_origins_str.split(",")}
-            logger.info("Allowed origins: %s", allowed_origins)
+        if api_key:
+            from .middleware import BearerAuthMiddleware
 
-        app = BearerAuthMiddleware(app, api_key, allowed_origins=allowed_origins)
-        logger.info("Bearer token auth and Origin validation enabled")
+            allowed_origins_str = os.getenv("MCP_ALLOWED_ORIGINS", "")
+            allowed_origins = None
+            if allowed_origins_str.strip():
+                allowed_origins = {o.strip().rstrip("/").lower() for o in allowed_origins_str.split(",")}
+                logger.info("Allowed origins: %s", allowed_origins)
+
+            app = BearerAuthMiddleware(app, api_key, allowed_origins=allowed_origins)
+            logger.info("Bearer token auth and Origin validation enabled")
+        else:
+            logger.warning(
+                "MCP_API_KEY is not set — running WITHOUT authentication. "
+                "Only safe behind a trusted reverse proxy on an internal network."
+            )
 
         logger.info(f"Starting MCP server on http://{args.host}:{args.port}/mcp")
         uvicorn.run(app, host=args.host, port=args.port)
