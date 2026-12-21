@@ -55,15 +55,15 @@ from .tools import (  # noqa: F401
 # In read-only mode, remove all non-read tools after registration
 if _READ_ONLY_MODE:
     from .guardrails import RiskLevel, classify_risk
-    _all_tools = dict(mcp._tool_manager._tools)
-    for name in list(_all_tools.keys()):
-        if classify_risk(name) != RiskLevel.READ:
-            del mcp._tool_manager._tools[name]
-    _removed = len(_all_tools) - len(mcp._tool_manager._tools)
+    _all_tools = [tool.name for tool in asyncio.run(mcp.list_tools())]
+    _kept = [name for name in _all_tools if classify_risk(name) == RiskLevel.READ]
+    for name in set(_all_tools) - set(_kept):
+        mcp.local_provider.remove_tool(name)
+    _removed = len(_all_tools) - len(_kept)
     import logging as _logging
     _logging.getLogger(__name__).info(
         "READ-ONLY MODE: Removed %d non-read tools. %d read-only tools available.",
-        _removed, len(mcp._tool_manager._tools),
+        _removed, len(_kept),
     )
 
 
